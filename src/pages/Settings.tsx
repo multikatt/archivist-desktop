@@ -11,6 +11,7 @@ interface NodeSettings {
   max_storage_gb: number;
   auto_start: boolean;
   log_level: string;      // TRACE, DEBUG, INFO, NOTICE, WARN, ERROR, FATAL
+  announce_ip: string | null;
 }
 
 interface SyncSettings {
@@ -98,6 +99,7 @@ const defaultConfig: AppConfig = {
     max_storage_gb: 10,
     auto_start: true,
     log_level: 'DEBUG',
+    announce_ip: null,
   },
   sync: {
     auto_sync: true,
@@ -451,6 +453,21 @@ function Settings() {
             />
             <span className="hint">TCP port for P2P connections. Open both ports in your firewall.</span>
           </div>
+        </div>
+        <div className="setting-item">
+          <label>External IP (optional)</label>
+          <input
+            type="text"
+            value={config.node.announce_ip ?? ''}
+            onChange={(e) =>
+              setConfig((prev) => ({
+                ...prev,
+                node: { ...prev.node, announce_ip: e.target.value || null },
+              }))
+            }
+            placeholder="e.g. 203.0.113.1"
+          />
+          <span className="hint">Your public IP. Set this if UPnP fails — bypasses UPnP and announces the correct address to peers. Requires node restart.</span>
         </div>
         <div className="setting-item">
           <label>Max Storage (GB)</label>

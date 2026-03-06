@@ -77,6 +77,8 @@ pub struct NodeConfig {
     pub max_restart_attempts: u32,
     pub health_check_interval_secs: u64,
     pub log_level: String, // Log level: TRACE, DEBUG, INFO, NOTICE, WARN, ERROR, FATAL
+    /// Override public IP announced to peers (bypasses UPnP when set)
+    pub announce_ip: Option<String>,
     // Marketplace fields (set at runtime, not serialized to frontend)
     #[serde(skip)]
     pub eth_private_key: Option<String>,
@@ -105,6 +107,7 @@ impl Default for NodeConfig {
             max_restart_attempts: 3,
             health_check_interval_secs: 30,
             log_level: "DEBUG".to_string(), // Good balance for debugging
+            announce_ip: None,
             eth_private_key: None,
             marketplace_address: None,
             eth_provider_url: None,
@@ -126,6 +129,7 @@ impl NodeConfig {
             max_restart_attempts: 3,
             health_check_interval_secs: 30,
             log_level: settings.log_level.clone(),
+            announce_ip: settings.announce_ip.clone(),
             eth_private_key: None,
             marketplace_address: None,
             eth_provider_url: None,
@@ -251,7 +255,10 @@ impl NodeService {
             format!("--disc-port={}", self.config.discovery_port),
             format!("--listen-addrs={}", listen_addr),
             format!("--storage-quota={}", self.config.max_storage_bytes),
-            "--nat=upnp".to_string(),
+            match &self.config.announce_ip {
+                Some(ip) => format!("--nat=extip:{}", ip),
+                None => "--nat=upnp".to_string(),
+            },
         ];
 
         // Append marketplace flags when a private key is available
@@ -285,12 +292,7 @@ impl NodeService {
                 if !username.is_empty() {
                     let grant_arg = format!("{}:F", username);
                     let output = std::process::Command::new("icacls")
-                        .args([
-                            key_str.as_ref(),
-                            "/inheritance:r",
-                            "/grant:r",
-                            grant_arg.as_str(),
-                        ])
+                        .args([key_str.as_ref(), "/inheritance:r", "/grant:r", grant_arg.as_str()])
                         .creation_flags(0x08000000) // CREATE_NO_WINDOW
                         .output();
                     match &output {
@@ -305,7 +307,7 @@ impl NodeService {
                 }
             }
 
-            args.push("persistence".to_string());
+            args.push("--persistence".to_string());
             args.push(format!("--eth-private-key={}", key_path.to_string_lossy()));
             if let Some(ref addr) = self.config.marketplace_address {
                 args.push(format!("--marketplace-address={}", addr));
@@ -346,14 +348,9 @@ impl NodeService {
         self.shutdown_tx = Some(shutdown_tx);
 
         // Wait for the API to become ready (UPnP probing can take ~10 seconds)
-        let api_url = format!(
-            "http://127.0.0.1:{}/api/archivist/v1/debug/info",
-            self.config.api_port
-        );
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(2))
-            .build()
-            .unwrap();
+        let api_url =
+            format!("http://127.0.0.1:{}/api/archivist/v1/debug/info", self.config.api_port);
+        let client = reqwest::Client::builder().timeout(Duration::from_secs(2)).build().unwrap();
 
         let max_wait = Duration::from_secs(15);
         let start = Instant::now();
@@ -397,10 +394,7 @@ impl NodeService {
             // Emit event for sound notification
             let _ = app_handle.emit("node-started", ());
         } else {
-            log::warn!(
-                "Node API not ready after {:?}, may still be starting",
-                max_wait
-            );
+            log::warn!("Node API not ready after {:?}, may still be starting", max_wait);
             // Still set to Running - the health check will handle it if it's truly failed
             self.status.state = NodeState::Running;
             // Still emit the event since the process started
@@ -418,10 +412,8 @@ impl NodeService {
             use std::fs::OpenOptions;
             use std::io::Write;
 
-            let mut log_file_handle = OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&log_file_path);
+            let mut log_file_handle =
+                OpenOptions::new().create(true).append(true).open(&log_file_path);
 
             if let Err(e) = &log_file_handle {
                 log::error!("Failed to open log file for writing: {}", e);
@@ -605,11 +597,7 @@ impl NodeService {
         {
             for port in [api_port, listen_port] {
                 if let Some(pid) = Self::find_process_on_port_windows(port) {
-                    log::warn!(
-                        "Found orphaned process (PID {}) on port {}, killing it",
-                        pid,
-                        port
-                    );
+                    log::warn!("Found orphaned process (PID {}) on port {}, killing it", pid, port);
                     let mut cmd = std::process::Command::new("taskkill");
                     cmd.args(["/F", "/PID", &pid.to_string()]);
                     #[cfg(windows)]
@@ -626,10 +614,8 @@ impl NodeService {
     fn check_port_in_use(port: u16) -> Option<String> {
         use std::process::Command;
 
-        let output = Command::new("ss")
-            .args(["-tlnp", &format!("sport = :{}", port)])
-            .output()
-            .ok()?;
+        let output =
+            Command::new("ss").args(["-tlnp", &format!("sport = :{}", port)]).output().ok()?;
 
         let output_str = String::from_utf8_lossy(&output.stdout);
         // Parse the users:(("name",pid=NNN,...)) portion into a friendly string
@@ -654,10 +640,8 @@ impl NodeService {
         use std::process::Command;
 
         // Use ss to find the process using the port
-        let output = Command::new("ss")
-            .args(["-tlnp", &format!("sport = :{}", port)])
-            .output()
-            .ok()?;
+        let output =
+            Command::new("ss").args(["-tlnp", &format!("sport = :{}", port)]).output().ok()?;
 
         let output_str = String::from_utf8_lossy(&output.stdout);
 
@@ -848,17 +832,10 @@ impl NodeService {
         let client = reqwest::Client::new();
 
         // Use the debug/info endpoint to check node health and get peer info
-        let api_url = format!(
-            "http://127.0.0.1:{}/api/archivist/v1/debug/info",
-            self.config.api_port
-        );
+        let api_url =
+            format!("http://127.0.0.1:{}/api/archivist/v1/debug/info", self.config.api_port);
 
-        match client
-            .get(&api_url)
-            .timeout(Duration::from_secs(5))
-            .send()
-            .await
-        {
+        match client.get(&api_url).timeout(Duration::from_secs(5)).send().await {
             Ok(response) if response.status().is_success() => {
                 log::debug!("Node health check passed");
                 // Clear any previous error on successful health check
@@ -871,15 +848,10 @@ impl NodeService {
                 }
 
                 // Fetch storage space info from /space endpoint
-                let space_url = format!(
-                    "http://127.0.0.1:{}/api/archivist/v1/space",
-                    self.config.api_port
-                );
-                if let Ok(space_response) = client
-                    .get(&space_url)
-                    .timeout(Duration::from_secs(5))
-                    .send()
-                    .await
+                let space_url =
+                    format!("http://127.0.0.1:{}/api/archivist/v1/space", self.config.api_port);
+                if let Ok(space_response) =
+                    client.get(&space_url).timeout(Duration::from_secs(5)).send().await
                 {
                     if space_response.status().is_success() {
                         #[derive(Deserialize)]
@@ -900,39 +872,39 @@ impl NodeService {
                     }
                 }
 
-                // Fetch public IP (cache for 5 minutes to avoid rate limiting)
-                let should_fetch_ip = match self.public_ip_cache_time {
-                    Some(time) => time.elapsed() > Duration::from_secs(300),
-                    None => true,
-                };
-
-                if should_fetch_ip {
-                    if let Ok(ip_response) = client
-                        .get("https://api.ipify.org")
-                        .timeout(Duration::from_secs(5))
-                        .send()
-                        .await
-                    {
-                        if let Ok(ip) = ip_response.text().await {
-                            let ip = ip.trim().to_string();
-                            log::debug!("Fetched public IP: {}", ip);
-                            self.public_ip_cache = Some(ip.clone());
-                            self.public_ip_cache_time = Some(Instant::now());
-                            self.status.public_ip = Some(ip);
-                        }
-                    }
+                // Use configured announce IP if set, otherwise fetch from ipify (cached 5 min)
+                if let Some(ref ip) = self.config.announce_ip.clone() {
+                    self.status.public_ip = Some(ip.clone());
                 } else {
-                    // Use cached public IP
-                    self.status.public_ip = self.public_ip_cache.clone();
+                    let should_fetch_ip = match self.public_ip_cache_time {
+                        Some(time) => time.elapsed() > Duration::from_secs(300),
+                        None => true,
+                    };
+
+                    if should_fetch_ip {
+                        if let Ok(ip_response) = client
+                            .get("https://api.ipify.org")
+                            .timeout(Duration::from_secs(5))
+                            .send()
+                            .await
+                        {
+                            if let Ok(ip) = ip_response.text().await {
+                                let ip = ip.trim().to_string();
+                                log::debug!("Fetched public IP: {}", ip);
+                                self.public_ip_cache = Some(ip.clone());
+                                self.public_ip_cache_time = Some(Instant::now());
+                                self.status.public_ip = Some(ip);
+                            }
+                        }
+                    } else {
+                        self.status.public_ip = self.public_ip_cache.clone();
+                    }
                 }
 
                 Ok(true)
             }
             Ok(response) => {
-                log::warn!(
-                    "Node health check failed with status: {}",
-                    response.status()
-                );
+                log::warn!("Node health check failed with status: {}", response.status());
                 self.status.last_error =
                     Some(format!("Health check failed: HTTP {}", response.status()));
                 Ok(false)
@@ -1032,10 +1004,7 @@ pub struct NodeManager {
 
 impl NodeManager {
     pub fn new(service: Arc<RwLock<NodeService>>, app_handle: AppHandle) -> Self {
-        Self {
-            service,
-            app_handle,
-        }
+        Self { service, app_handle }
     }
 
     /// Start the health monitoring loop

@@ -29,8 +29,8 @@ impl MarketplaceService {
     /// Publish a new availability offer
     pub async fn set_availability(
         &self,
-        total_size: String,
-        duration: String,
+        total_size: u64,
+        duration: u64,
         min_price_per_byte_per_second: String,
         max_collateral_per_byte: String,
         total_collateral: String,

@@ -1,4 +1,4 @@
-use crate::error::Result;
+use crate::error::{ArchivistError, Result};
 use crate::node_api::{Availability, Purchase, SalesSlot, StorageRequestParams};
 use crate::state::AppState;
 use tauri::State;
@@ -26,11 +26,17 @@ pub async fn set_availability(
     max_collateral_per_byte: String,
     total_collateral: String,
 ) -> Result<Availability> {
+    let total_size_n: u64 = total_size.trim().parse().map_err(|_| {
+        ArchivistError::ApiError(format!("Invalid totalSize value: '{}'", total_size))
+    })?;
+    let duration_n: u64 = duration.trim().parse().map_err(|_| {
+        ArchivistError::ApiError(format!("Invalid duration value: '{}'", duration))
+    })?;
     let marketplace = state.marketplace.read().await;
     marketplace
         .set_availability(
-            total_size,
-            duration,
+            total_size_n,
+            duration_n,
             min_price_per_byte_per_second,
             max_collateral_per_byte,
             total_collateral,

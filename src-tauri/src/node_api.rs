@@ -254,8 +254,10 @@ pub struct Availability {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AvailabilityRequest {
-    pub total_size: String,
-    pub duration: String,
+    /// Bytes — serialized as integer (API rejects string values)
+    pub total_size: u64,
+    /// Seconds — serialized as integer (API rejects string values)
+    pub duration: u64,
     #[serde(rename = "minPricePerBytePerSecond")]
     pub min_price_per_byte_per_second: String,
     #[serde(rename = "maxCollateralPerByte")]

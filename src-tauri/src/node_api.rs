@@ -238,7 +238,7 @@ pub struct Availability {
     pub duration: String,
     #[serde(default, rename = "minimumPricePerBytePerSecond")]
     pub min_price_per_byte_per_second: String,
-    #[serde(default, rename = "maxCollateralPerByte")]
+    #[serde(default, rename = "maximumCollateralPerByte")]
     pub max_collateral_per_byte: Option<String>,
     #[serde(default)]
     pub total_collateral: String,
@@ -261,7 +261,7 @@ pub struct AvailabilityRequest {
     pub maximum_duration: u64,
     #[serde(rename = "minimumPricePerBytePerSecond")]
     pub min_price_per_byte_per_second: String,
-    #[serde(rename = "maxCollateralPerByte")]
+    #[serde(rename = "maximumCollateralPerByte")]
     pub max_collateral_per_byte: String,
     pub total_collateral: String,
 }

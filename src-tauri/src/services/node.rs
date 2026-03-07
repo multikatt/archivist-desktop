@@ -86,6 +86,9 @@ pub struct NodeConfig {
     pub marketplace_address: Option<String>,
     #[serde(skip)]
     pub eth_provider_url: Option<String>,
+    // Bootstrap nodes (set at runtime from remote config, not serialized to frontend)
+    #[serde(skip)]
+    pub bootstrap_sprs: Vec<String>,
 }
 
 impl Default for NodeConfig {
@@ -111,6 +114,7 @@ impl Default for NodeConfig {
             eth_private_key: None,
             marketplace_address: None,
             eth_provider_url: None,
+            bootstrap_sprs: Vec::new(),
         }
     }
 }
@@ -133,6 +137,7 @@ impl NodeConfig {
             eth_private_key: None,
             marketplace_address: None,
             eth_provider_url: None,
+            bootstrap_sprs: Vec::new(),
         }
     }
 }
@@ -320,6 +325,11 @@ impl NodeService {
             if let Some(ref url) = self.config.eth_provider_url {
                 args.push(format!("--eth-provider={}", url));
             }
+        }
+
+        // Append bootstrap node SPRs (for DHT peer discovery on startup)
+        for spr in &self.config.bootstrap_sprs {
+            args.push(format!("--bootstrap-node={}", spr));
         }
 
         let args_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
@@ -834,6 +844,10 @@ impl NodeService {
         self.config.eth_private_key = eth_private_key;
         self.config.marketplace_address = marketplace_address;
         self.config.eth_provider_url = eth_provider_url;
+    }
+
+    pub fn set_bootstrap_sprs(&mut self, sprs: Vec<String>) {
+        self.config.bootstrap_sprs = sprs;
     }
 
     /// Check if node is healthy by pinging its API

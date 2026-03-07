@@ -1,4 +1,5 @@
 use crate::error::Result;
+use crate::services::config::fetch_bootstrap_sprs;
 use crate::services::node::{NodeConfig, NodeStatus};
 use crate::state::AppState;
 use serde::{Deserialize, Serialize};
@@ -112,6 +113,22 @@ pub async fn start_node(app_handle: AppHandle, state: State<'_, AppState>) -> Re
     // Inject marketplace credentials only if the contract is actually deployed
     try_inject_marketplace_config(&state).await;
 
+    // Fetch bootstrap SPRs from remote config so the node can join the network
+    let network = {
+        let config = state.config.read().await;
+        config.get().blockchain.active_network
+    };
+    let sprs = fetch_bootstrap_sprs(network).await;
+    if sprs.is_empty() {
+        log::warn!("No bootstrap SPRs fetched — node will start isolated");
+    } else {
+        log::info!("Fetched {} bootstrap SPR(s) for {:?}", sprs.len(), network);
+    }
+    {
+        let mut node = state.node.write().await;
+        node.set_bootstrap_sprs(sprs);
+    }
+
     let mut node = state.node.write().await;
     node.start(&app_handle).await?;
 
@@ -147,6 +164,22 @@ pub async fn stop_node(state: State<'_, AppState>) -> Result<NodeStatus> {
 pub async fn restart_node(app_handle: AppHandle, state: State<'_, AppState>) -> Result<NodeStatus> {
     // Inject marketplace credentials only if the contract is actually deployed
     try_inject_marketplace_config(&state).await;
+
+    // Refresh bootstrap SPRs before restarting
+    let network = {
+        let config = state.config.read().await;
+        config.get().blockchain.active_network
+    };
+    let sprs = fetch_bootstrap_sprs(network).await;
+    if sprs.is_empty() {
+        log::warn!("No bootstrap SPRs fetched — node will restart isolated");
+    } else {
+        log::info!("Fetched {} bootstrap SPR(s) for {:?}", sprs.len(), network);
+    }
+    {
+        let mut node = state.node.write().await;
+        node.set_bootstrap_sprs(sprs);
+    }
 
     let mut node = state.node.write().await;
     node.restart(&app_handle).await?;

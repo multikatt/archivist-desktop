@@ -53,6 +53,47 @@ impl ArchivistNetwork {
             _ => None,
         }
     }
+
+    pub fn bootstrap_config_url(&self) -> &'static str {
+        match self {
+            Self::Devnet => "https://raw.githubusercontent.com/durability-labs/archivist-config/refs/heads/main/devnet.json",
+            Self::Testnet => "https://raw.githubusercontent.com/durability-labs/archivist-config/refs/heads/main/testnet.json",
+        }
+    }
+}
+
+/// Fetch bootstrap SPR strings from the remote network config.
+/// Returns an empty vec on any failure — the node starts fine without bootstrap nodes.
+pub async fn fetch_bootstrap_sprs(network: ArchivistNetwork) -> Vec<String> {
+    let url = network.bootstrap_config_url();
+    let client = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+    {
+        Ok(c) => c,
+        Err(_) => return Vec::new(),
+    };
+    let resp = match client.get(url).send().await {
+        Ok(r) if r.status().is_success() => r,
+        _ => return Vec::new(),
+    };
+    let json: serde_json::Value = match resp.json().await {
+        Ok(j) => j,
+        Err(_) => return Vec::new(),
+    };
+    let mut sprs = Vec::new();
+    if let Some(arr) = json["sprs"].as_array() {
+        for entry in arr {
+            if let Some(records) = entry["records"].as_array() {
+                for record in records {
+                    if let Some(s) = record.as_str() {
+                        sprs.push(s.to_string());
+                    }
+                }
+            }
+        }
+    }
+    sprs
 }
 
 /// Fetch the token contract address from a marketplace contract via its `token()` view function.

@@ -257,7 +257,8 @@ pub struct AvailabilityRequest {
     /// Bytes — serialized as integer (API rejects string values)
     pub total_size: u64,
     /// Seconds — serialized as integer (API rejects string values)
-    pub duration: u64,
+    #[serde(rename = "maximumDuration")]
+    pub maximum_duration: u64,
     #[serde(rename = "minPricePerBytePerSecond")]
     pub min_price_per_byte_per_second: String,
     #[serde(rename = "maxCollateralPerByte")]

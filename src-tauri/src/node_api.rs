@@ -234,9 +234,9 @@ pub struct Availability {
     pub total_size: String,
     #[serde(default, deserialize_with = "deserialize_number_or_string")]
     pub free_size: String,
-    #[serde(default, deserialize_with = "deserialize_number_or_string")]
+    #[serde(default, rename = "maximumDuration", deserialize_with = "deserialize_number_or_string")]
     pub duration: String,
-    #[serde(default, rename = "minPricePerBytePerSecond")]
+    #[serde(default, rename = "minimumPricePerBytePerSecond")]
     pub min_price_per_byte_per_second: String,
     #[serde(default, rename = "maxCollateralPerByte")]
     pub max_collateral_per_byte: Option<String>,
@@ -259,7 +259,7 @@ pub struct AvailabilityRequest {
     /// Seconds — serialized as integer (API rejects string values)
     #[serde(rename = "maximumDuration")]
     pub maximum_duration: u64,
-    #[serde(rename = "minPricePerBytePerSecond")]
+    #[serde(rename = "minimumPricePerBytePerSecond")]
     pub min_price_per_byte_per_second: String,
     #[serde(rename = "maxCollateralPerByte")]
     pub max_collateral_per_byte: String,

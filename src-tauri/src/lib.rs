@@ -90,6 +90,7 @@ pub fn run() {
             // File commands
             commands::list_files,
             commands::upload_file,
+            commands::upload_file_bytes,
             commands::download_file,
             commands::delete_file,
             commands::delete_all_files,

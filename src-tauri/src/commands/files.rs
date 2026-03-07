@@ -23,6 +23,20 @@ pub async fn upload_file(
         .await
 }
 
+/// Upload raw file bytes with a given filename (used for drag-and-drop)
+#[tauri::command]
+pub async fn upload_file_bytes(
+    app_handle: AppHandle,
+    state: State<'_, AppState>,
+    filename: String,
+    data: Vec<u8>,
+) -> Result<UploadResult> {
+    let mut files = state.files.write().await;
+    files
+        .upload_bytes_with_progress(&filename, data, Some(&app_handle))
+        .await
+}
+
 /// Download a file by CID to a destination path
 #[tauri::command]
 pub async fn download_file(

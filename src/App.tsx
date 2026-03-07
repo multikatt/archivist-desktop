@@ -6,6 +6,7 @@ import NavAccordion from './components/NavAccordion';
 import Onboarding from './pages/Onboarding';
 import Dashboard from './pages/Dashboard';
 import Files from './pages/Files';
+import Upload from './pages/Upload';
 import Sync from './pages/Sync';
 import Peers from './pages/Peers';
 import Logs from './pages/Logs';
@@ -63,6 +64,9 @@ function AppInner() {
             {/* Primary navigation */}
             <NavLink to="/" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
               Dashboard
+            </NavLink>
+            <NavLink to="/upload" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
+              Upload
             </NavLink>
             <NavLink to="/sync" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
               Backups
@@ -122,6 +126,7 @@ function AppInner() {
         <main className="main-content">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/upload" element={<Upload />} />
             <Route path="/files" element={<Files />} />
             <Route path="/sync" element={<Sync />} />
             <Route path="/devices" element={<Devices />} />

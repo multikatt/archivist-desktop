@@ -259,6 +259,48 @@ impl FileService {
         })
     }
 
+    /// Upload raw bytes as a named file (used for drag-and-drop from the frontend)
+    pub async fn upload_bytes_with_progress(
+        &mut self,
+        filename: &str,
+        data: Vec<u8>,
+        app_handle: Option<&tauri::AppHandle>,
+    ) -> Result<UploadResult> {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        // Strip any path components from the filename for safety
+        let safe_filename = std::path::Path::new(filename)
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| "upload".to_string());
+
+        // Write to a timestamped temp file to avoid collisions
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let tmp_dir = std::env::temp_dir().join("archivist-uploads");
+        std::fs::create_dir_all(&tmp_dir).map_err(|e| {
+            ArchivistError::FileOperationFailed(format!("Failed to create temp dir: {}", e))
+        })?;
+        let tmp_path = tmp_dir.join(format!("{}-{}", ts, safe_filename));
+        std::fs::write(&tmp_path, &data).map_err(|e| {
+            ArchivistError::FileOperationFailed(format!("Failed to write temp file: {}", e))
+        })?;
+
+        let result = self
+            .upload_file_with_progress(tmp_path.to_string_lossy().as_ref(), app_handle)
+            .await;
+
+        let _ = std::fs::remove_file(&tmp_path);
+
+        // Fix the name in the result back to the original filename (the temp path included a timestamp prefix)
+        result.map(|mut r| {
+            r.name = safe_filename;
+            r
+        })
+    }
+
     /// Download a file by CID to a destination path
     #[allow(dead_code)]
     pub async fn download_file(&self, cid: &str, destination: &str) -> Result<()> {

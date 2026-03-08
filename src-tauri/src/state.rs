@@ -67,8 +67,10 @@ impl AppState {
             node_config.data_dir
         );
 
+        let api_port = node_config.api_port;
+
         // Create shared peer service for backup
-        let peers = Arc::new(RwLock::new(PeerService::new()));
+        let peers = Arc::new(RwLock::new(PeerService::new(api_port)));
 
         // Create API client for backup service
         let api_client = NodeApiClient::new(node_config.api_port);
@@ -213,7 +215,7 @@ impl AppState {
 
         Self {
             node: Arc::new(RwLock::new(NodeService::with_config(node_config))),
-            files: Arc::new(RwLock::new(FileService::new())),
+            files: Arc::new(RwLock::new(FileService::new(api_port))),
             sync: Arc::new(RwLock::new(sync_service)),
             peers,
             config: Arc::new(RwLock::new(config_service)),

@@ -48,11 +48,11 @@ pub struct FileService {
 }
 
 impl FileService {
-    pub fn new() -> Self {
+    pub fn new(api_port: u16) -> Self {
         Self {
             files: HashMap::new(),
-            api_client: NodeApiClient::new(8080),
-            api_port: 8080,
+            api_client: NodeApiClient::new(api_port),
+            api_port,
         }
     }
 
@@ -556,6 +556,6 @@ impl FileService {
 
 impl Default for FileService {
     fn default() -> Self {
-        Self::new()
+        Self::new(8080)
     }
 }

@@ -64,9 +64,9 @@ struct SavedPeer {
 }
 
 impl PeerService {
-    pub fn new() -> Self {
+    pub fn new(api_port: u16) -> Self {
         Self {
-            api_client: NodeApiClient::new(8080), // Default archivist-node API port
+            api_client: NodeApiClient::new(api_port),
             saved_peers: Vec::new(),
         }
     }
@@ -474,6 +474,6 @@ impl PeerService {
 
 impl Default for PeerService {
     fn default() -> Self {
-        Self::new()
+        Self::new(8080)
     }
 }

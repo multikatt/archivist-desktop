@@ -229,6 +229,7 @@ where
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Availability {
+    #[serde(default)]
     pub id: String,
     #[serde(default, deserialize_with = "deserialize_number_or_string")]
     pub total_size: String,
@@ -246,7 +247,7 @@ pub struct Availability {
     pub total_remaining_collateral: Option<String>,
     #[serde(default)]
     pub enabled: Option<bool>,
-    #[serde(default, deserialize_with = "deserialize_number_or_string_opt")]
+    #[serde(default, rename = "availableUntil", deserialize_with = "deserialize_number_or_string_opt")]
     pub until: Option<String>,
 }
 
@@ -945,17 +946,28 @@ impl NodeApiClient {
             ArchivistError::ApiError(format!("Failed to read availability response body: {}", e))
         })?;
         log::debug!("Availability GET response body: {}", body);
-        serde_json::from_str::<Vec<Availability>>(&body).map_err(|e| {
-            log::error!("Failed to parse availability: {} — body: {}", e, body);
-            ArchivistError::ApiError(format!(
-                "Failed to parse availability: {} — body: {}",
-                e, body
-            ))
-        })
+        let trimmed = body.trim();
+        if trimmed.is_empty() || trimmed == "null" {
+            return Ok(vec![]);
+        }
+        // API may return a single object or an array depending on version
+        if trimmed.starts_with('[') {
+            serde_json::from_str::<Vec<Availability>>(trimmed).map_err(|e| {
+                log::error!("Failed to parse availability array: {} — body: {}", e, body);
+                ArchivistError::ApiError(format!("Failed to parse availability: {}", e))
+            })
+        } else {
+            serde_json::from_str::<Availability>(trimmed)
+                .map(|a| vec![a])
+                .map_err(|e| {
+                    log::error!("Failed to parse availability object: {} — body: {}", e, body);
+                    ArchivistError::ApiError(format!("Failed to parse availability: {}", e))
+                })
+        }
     }
 
     /// Create a new availability offer (provider)
-    pub async fn post_availability(&self, avail: &AvailabilityRequest) -> Result<Availability> {
+    pub async fn post_availability(&self, avail: &AvailabilityRequest) -> Result<()> {
         let url = format!("{}/api/archivist/v1/sales/availability", self.base_url);
 
         let response = self
@@ -975,21 +987,7 @@ impl NodeApiClient {
             )));
         }
 
-        let body = response.text().await.map_err(|e| {
-            ArchivistError::ApiError(format!("Failed to read availability response body: {}", e))
-        })?;
-        log::debug!("Availability POST response body: {}", body);
-        serde_json::from_str::<Availability>(&body).map_err(|e| {
-            log::error!(
-                "Failed to parse availability response: {} — body: {}",
-                e,
-                body
-            );
-            ArchivistError::ApiError(format!(
-                "Failed to parse availability response: {} — body: {}",
-                e, body
-            ))
-        })
+        Ok(())
     }
 
     /// Create a storage request with full marketplace parameters.

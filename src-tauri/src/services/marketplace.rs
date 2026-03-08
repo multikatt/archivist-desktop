@@ -34,7 +34,7 @@ impl MarketplaceService {
         min_price_per_byte_per_second: String,
         max_collateral_per_byte: String,
         total_collateral: String,
-    ) -> Result<Availability> {
+    ) -> Result<()> {
         let req = AvailabilityRequest {
             total_size,
             maximum_duration: duration,

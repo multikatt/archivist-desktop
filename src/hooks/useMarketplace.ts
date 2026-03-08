@@ -73,7 +73,7 @@ export interface UseMarketplace {
   // Provider
   slots: SalesSlot[];
   availability: Availability[];
-  setAvailability: (params: SetAvailabilityParams) => Promise<Availability>;
+  setAvailability: (params: SetAvailabilityParams) => Promise<void>;
   // Client
   purchases: string[];
   createStorageRequest: (params: CreateStorageRequestParams) => Promise<string>;
@@ -118,7 +118,7 @@ export function useMarketplace(): UseMarketplace {
   }, [refresh]);
 
   const doSetAvailability = useCallback(async (params: SetAvailabilityParams) => {
-    const result = await invoke<Availability>('set_availability', {
+    await invoke('set_availability', {
       totalSize: params.totalSize,
       duration: params.duration,
       minPricePerBytePerSecond: params.minPricePerBytePerSecond,
@@ -126,7 +126,6 @@ export function useMarketplace(): UseMarketplace {
       totalCollateral: params.totalCollateral,
     });
     await refresh();
-    return result;
   }, [refresh]);
 
   const doCreateStorageRequest = useCallback(async (params: CreateStorageRequestParams) => {

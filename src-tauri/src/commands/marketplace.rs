@@ -25,7 +25,7 @@ pub async fn set_availability(
     min_price_per_byte_per_second: String,
     max_collateral_per_byte: String,
     total_collateral: String,
-) -> Result<Availability> {
+) -> Result<()> {
     let total_size_n: u64 = total_size.trim().parse().map_err(|_| {
         ArchivistError::ApiError(format!("Invalid totalSize value: '{}'", total_size))
     })?;
